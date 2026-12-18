@@ -37,7 +37,7 @@ public with sharing class SummitEventsDonationController {
                 incomingFee = previousDonationFees[0];
                 donationAllocation = incomingFee.Event_Fee_Allocation__c;
                 donationAmount = String.valueOf(incomingFee.Event_Fee__c);
-                donationAmountSelect = String.valueOf(incomingFee.Event_Fee__c);
+                donationAmountSelect = String.valueOf(incomingFee.Event_Fee__c.setScale(2));
             }
 
             eventIsClosed = SummitEventsShared.isEventClosed(eventInstance, eventPage.Event_Status__c);
@@ -68,7 +68,7 @@ public with sharing class SummitEventsDonationController {
         String suggested = '';
         if (!String.isBlank(eventPage.Donation_Suggested_Amount_List__c)) {
             suggested = eventPage.Donation_Suggested_Amount_List__c;
-            cpl.add(new SelectOption('', 'Select...'));
+            cpl.add(new SelectOption('', 'No donation'));
             suggested = suggested.trim();
             suggested = suggested.replace('\n\n', '\n');
             String[] splitList = suggested.split('\n');
@@ -104,7 +104,7 @@ public with sharing class SummitEventsDonationController {
     public PageReference submitDonation() {
 
         doCRUD CRUDToDo = new doCRUD();
-        if (String.isNotBlank(donationAmount)) {
+        if (String.isNotBlank(donationAmount) && cleanFeeStringToDecimal(donationAmount) > 0) {
             //Build fee on what we have for donation information
             Summit_Events_Fee__c newFee = new Summit_Events_Fee__c();
             newFee.Event_Fee_Allocation__c = donationAllocation;
@@ -118,7 +118,7 @@ public with sharing class SummitEventsDonationController {
             }
             CRUDToDo.upsertFee(newFee);
         } else {
-            //If there is no amount and a fee exists than delete it.
+            //If there is no amount (blank/zero) and a fee exists then delete it.
             if (incomingFee != null) {
                 CRUDToDo.deleteFee(incomingFee);
             }
