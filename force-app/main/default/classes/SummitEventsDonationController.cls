@@ -161,9 +161,9 @@ public with sharing class SummitEventsDonationController {
         }
 
         public void deleteFee(Summit_Events_Fee__c feeIn) {
-            if (Summit_Events_Fee__c.SObjectType.getDescribe().isDeletable()) {
-                delete feeIn;
-            }
+            // Guest registrants are intentionally not granted object delete permission, so an isDeletable()
+            // check would silently skip the delete. The fee is scoped to the registration from the encrypted cookie.
+            delete feeIn;
         }
 
     }
