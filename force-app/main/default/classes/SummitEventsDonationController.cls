@@ -35,9 +35,6 @@ public with sharing class SummitEventsDonationController {
 
             if (previousDonationFees.size() > 0) {
                 incomingFee = previousDonationFees[0];
-                donationAllocation = incomingFee.Event_Fee_Allocation__c;
-                donationAmount = String.valueOf(incomingFee.Event_Fee__c);
-                donationAmountSelect = String.valueOf(incomingFee.Event_Fee__c.setScale(2));
             }
 
             eventIsClosed = SummitEventsShared.isEventClosed(eventInstance, eventPage.Event_Status__c);
@@ -98,17 +95,35 @@ public with sharing class SummitEventsDonationController {
     }
 
     public PageReference checkEventDetails() {
-        return SummitEventsShared.checkForEvent('donation');
+        PageReference redirect = SummitEventsShared.checkForEvent('donation');
+        // Prefill only on the initial page load (page action does not run on postbacks) so
+        // submitted blank values (e.g. "No donation") are never overwritten by the saved fee.
+        if (redirect == null && incomingFee != null) {
+            donationAllocation = incomingFee.Event_Fee_Allocation__c;
+            donationAmount = String.valueOf(incomingFee.Event_Fee__c);
+            donationAmountSelect = String.valueOf(incomingFee.Event_Fee__c.setScale(2));
+        }
+        return redirect;
     }
 
     public PageReference submitDonation() {
 
         doCRUD CRUDToDo = new doCRUD();
-        if (String.isNotBlank(donationAmount) && cleanFeeStringToDecimal(donationAmount) > 0) {
+        // When the dropdown is used, it decides: blank = "No donation", a value = that amount,
+        // "Other Amount" = the typed amount. Without a dropdown the typed amount is used.
+        String amountToUse = donationAmount;
+        if (String.isNotBlank(eventPage.Donation_Suggested_Amount_List__c)) {
+            if (String.isBlank(donationAmountSelect)) {
+                amountToUse = null;
+            } else if (donationAmountSelect != 'Other Amount') {
+                amountToUse = donationAmountSelect;
+            }
+        }
+        if (String.isNotBlank(amountToUse) && cleanFeeStringToDecimal(amountToUse) > 0) {
             //Build fee on what we have for donation information
             Summit_Events_Fee__c newFee = new Summit_Events_Fee__c();
             newFee.Event_Fee_Allocation__c = donationAllocation;
-            newFee.Event_Fee__c = cleanFeeStringToDecimal(donationAmount);
+            newFee.Event_Fee__c = cleanFeeStringToDecimal(amountToUse);
             newFee.Event_Registration__c = eventInformation.registrationId;
             newFee.Summit_Events__c = eventInformation.eventId;
             newFee.Event_Fee_Type__c = 'Optional Donation';
